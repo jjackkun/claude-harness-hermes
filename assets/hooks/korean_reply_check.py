@@ -174,14 +174,37 @@ def _first_block_of_turn(project_dir: str, transcript: Path | None, user: str, r
     return True
 
 
+def _english_reason(user: str, reply: str) -> str:
+    if os.environ.get("KOREAN_GUARD_DISABLED") == "1":
+        return ""
+    if not _is_english_heavy(reply) or _user_allows_english(user):
+        return ""
+    return REASON
+
+
+def _terms_reason(reply: str, project_dir: str) -> str:
+    """금지 용어(banned_terms.py) — 같은 폴더에 없으면(옛 설치) 건너뛴다."""
+    if os.environ.get("TERMS_GUARD_DISABLED") == "1":
+        return ""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import banned_terms
+    except ImportError:
+        return ""
+    return banned_terms.reason(banned_terms.find_hits(reply, banned_terms.load_terms(project_dir)), "직전 답변")
+
+
 def decide(payload: dict, project_dir: str) -> str | None:
-    """막을 때 reason, 아니면 None."""
+    """막을 때 reason, 아니면 None. 영어 위주 · 금지 용어 이유를 한 번에 돌려준다(한 턴 한 번)."""
     if payload.get("stop_hook_active"):
         return None
     transcript, user, reply = _read_turn(payload, project_dir)
-    if not reply or not _is_english_heavy(reply) or _user_allows_english(user):
+    if not reply:
         return None
-    return REASON if _first_block_of_turn(project_dir, transcript, user, reply) else None
+    reasons = [r for r in (_english_reason(user, reply), _terms_reason(reply, project_dir)) if r]
+    if not reasons:
+        return None
+    return "\n".join(reasons) if _first_block_of_turn(project_dir, transcript, user, reply) else None
 
 
 def main() -> int:

@@ -265,6 +265,8 @@ REGISTERED_TESTS=(
   hook-stdin-dispatch-test.sh
   korean-reply-guard-test.sh
   korean-preset-test.sh
+  banned-terms-test.sh
+  hermes-persona-add-test.sh
   hermes-keywords-test.sh
   hermes-persona-source-test.sh
   hermes-persona-store-test.sh

@@ -5,6 +5,7 @@
   review   승인 대기·합치기 질문·자동 활성·자동 병합을 한 번에 본다
   approve  승인 (라벨… | --all-pending)     reject  거부 (자동 활성도 빠진다)
   merge    합치기 <합칠 라벨> <남길 라벨>    render  세션 시작에 넣을 글
+  add      사람이 한 말을 관찰 한 줄로 손으로 넣는다(--facet --key --statement --quote [--when])
 
 distill 기본 대상은 **현재 프로젝트의 대화 기록만**이다(2026-09-22 사용자 결정: 공장부터 시험).
 근거: docs/exec-plans/completed/2026-09-22-user-persona-distill-plan.md
@@ -74,7 +75,7 @@ def cmd_distill(args) -> int:
 def _decide_command(args) -> int:
     con = sqlite3.connect(args.db)
     store.ensure_schema(con)
-    handlers = {"review": commands.cmd_review, "merge": commands.cmd_merge, "render": commands.cmd_render,
+    handlers = {"add": commands.cmd_add, "review": commands.cmd_review, "merge": commands.cmd_merge, "render": commands.cmd_render,
                 "approve": lambda c, a: commands.cmd_decide(c, a, "approved"),
                 "reject": lambda c, a: commands.cmd_decide(c, a, "rejected")}
     try:
@@ -100,12 +101,20 @@ def main(argv=None) -> int:
     m = sub.add_parser("merge")
     m.add_argument("src")
     m.add_argument("dst")
+    a = sub.add_parser("add", help="사람이 한 말을 관찰 한 줄로 넣는다(모델 호출 없음)")
+    for flag in ("--facet", "--key", "--statement", "--quote"):
+        a.add_argument(flag, required=True)
+    a.add_argument("--tier", default="t0", help="t0 명시적 지시(기본) · t1 교정 · t2 습관")
+    a.add_argument("--when", help="말한 때(ISO 8601). 기본: 지금")
+    a.add_argument("--session", help="세션 구분값. 기본: manual-<날짜>")
     for p in sub.choices.values():
         p.add_argument("--db", default=os.environ.get("HERMES_PERSONA_DB", DEFAULT_DB))
     args = ap.parse_args(argv)
     if args.cmd == "distill":
         return cmd_distill(args)
-    if not os.path.isfile(args.db):
+    if args.cmd == "add":
+        os.makedirs(os.path.dirname(args.db) or ".", exist_ok=True)
+    elif not os.path.isfile(args.db):
         return 0 if args.cmd == "render" else 2   # 성향이 아직 없으면 주입할 것도 없다
     return _decide_command(args)
 

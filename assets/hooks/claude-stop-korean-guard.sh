@@ -6,12 +6,13 @@
 #
 # 통과(막지 않음): 끄기 스위치 · python3 없음 · 판정 오류 · 시간 초과 — 판정 실패로 세션을 막지 않는다.
 # stdin 이 비어 와도(형제 훅 stdin 경쟁) 판정 모듈이 최근 transcript 로 대신한다.
-# 끄기: KOREAN_GUARD_DISABLED=1
-# 계획: docs/exec-plans/completed/2026-10-16-korean-reply-guard-plan.md
+# 금지 용어(banned_terms.py — 예: 버전 뜻의 「판」)도 같은 판정에서 본다.
+# 끄기: KOREAN_GUARD_DISABLED=1 (영어 검사) · TERMS_GUARD_DISABLED=1 (금지 용어 검사) — 둘 다면 훅을 바로 끝낸다.
+# 계획: docs/exec-plans/completed/2026-10-16-korean-reply-guard-plan.md · active/2026-11-26-banned-terms-guard-plan.md
 
 set -uo pipefail
 
-[[ "${KOREAN_GUARD_DISABLED:-0}" == "1" ]] && exit 0
+[[ "${KOREAN_GUARD_DISABLED:-0}" == "1" && "${TERMS_GUARD_DISABLED:-0}" == "1" ]] && exit 0
 
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)}"
 CHECK="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/korean_reply_check.py"
