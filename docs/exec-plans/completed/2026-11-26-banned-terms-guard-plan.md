@@ -21,7 +21,7 @@
 - [x] G4 커밋 메시지 검사: 에이전트가 `git commit` 을 부를 때 메시지에 금지 용어가 있으면 PreToolUse 가 막는다(deny + 고칠 낱말)
   — 검증: 같은 시험의 페이로드 사례.
 - [x] G5 매 턴 한 줄에 금지 용어 안내가 붙는다(설정 파일에서 만든다) — 검증: 디스패처 경유 출력.
-- [ ] G6 전역 성향: `hermes-persona.py add` 로 "표준 용어 — 「판」 금지" 를 `~/.hermes/global.db` 에 넣는다. 사용자 승인 뒤 주입된다
+- [x] G6 전역 성향: `hermes-persona.py add` 로 "표준 용어 — 「판」 금지" 를 `~/.hermes/global.db` 에 넣는다. 사용자 승인 뒤 주입된다
   — 검증: `hermes-persona.py review` · `render` 출력.
 - [x] G7 설치 전파: korean 프리셋 설치 시험이 새 파일 · PreToolUse 등록을 확인한다. jj-agent-room 한 곳에 설치해 확인한다.
   update-all 은 영향 프로젝트 수를 보인 뒤 사용자 승인으로만.
@@ -84,3 +84,11 @@
 - 상대 경로(`docs/옛판.md`)가 처음에는 걸렸다 — 경로 패턴을 「슬래시가 든 토큰」 으로 넓혀 고쳤다.
 
 ## 8. 회고 (완료 시 작성)
+
+- 잘된 것: 기존 korean 프리셋의 세 겹(규칙 · 매 턴 줄 · Stop)에 얹어서 새 Stop 훅 · 새 프리셋 없이 끝났다.
+  커밋 메시지는 git commit-msg 충돌을 미리 재서(jj-agent-room fork-guard) PreToolUse 로 돌렸다.
+  `update-all` 5/5 성공, korean 4곳 모두 실제 막음을 실측했다. 전역 성향은 2026-11-26 사용자가 승인했다(`approved`).
+- 잘못된 것: 상대 경로(`docs/옛판.md`)를 처음에 놓쳐 시험이 잡았다. 같은 예문으로 다시 재면
+  「한 턴 한 번」 때문에 Stop 이 통과해 결함으로 오인할 뻔했다.
+  진행 보고가 영문 프로젝트 이름 때문에 korean-guard 에 두 번 오탐으로 막혔다.
+- 다음 룰 후보: korean-guard 가 영문 고유명사(프로젝트 · 파일 이름)를 셈에서 빼는지 — 오탐 2회. 3회째면 후속 계획으로 올린다.

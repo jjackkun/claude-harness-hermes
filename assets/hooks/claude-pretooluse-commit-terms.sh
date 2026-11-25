@@ -8,7 +8,7 @@
 # 판정은 같은 폴더의 banned_terms.py. 걸리면 permissionDecision "deny" + 고칠 낱말.
 # 통과(막지 않음): 끄기 스위치 · python3 없음 · 판정 오류 · stdin 비어 옴.
 # 끄기: TERMS_GUARD_DISABLED=1
-# 계획: docs/exec-plans/active/2026-11-26-banned-terms-guard-plan.md
+# 계획: docs/exec-plans/completed/2026-11-26-banned-terms-guard-plan.md
 
 set -uo pipefail
 

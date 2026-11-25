@@ -8,7 +8,7 @@
 # stdin 이 비어 와도(형제 훅 stdin 경쟁) 판정 모듈이 최근 transcript 로 대신한다.
 # 금지 용어(banned_terms.py — 예: 버전 뜻의 「판」)도 같은 판정에서 본다.
 # 끄기: KOREAN_GUARD_DISABLED=1 (영어 검사) · TERMS_GUARD_DISABLED=1 (금지 용어 검사) — 둘 다면 훅을 바로 끝낸다.
-# 계획: docs/exec-plans/completed/2026-10-16-korean-reply-guard-plan.md · active/2026-11-26-banned-terms-guard-plan.md
+# 계획: docs/exec-plans/completed/2026-10-16-korean-reply-guard-plan.md · completed/2026-11-26-banned-terms-guard-plan.md
 
 set -uo pipefail
 

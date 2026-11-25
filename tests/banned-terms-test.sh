@@ -8,7 +8,7 @@
 #   G5 매 턴 한 줄에 용어 안내
 #
 # 실행: bash tests/banned-terms-test.sh
-# 계획: docs/exec-plans/active/2026-11-26-banned-terms-guard-plan.md
+# 계획: docs/exec-plans/completed/2026-11-26-banned-terms-guard-plan.md
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"

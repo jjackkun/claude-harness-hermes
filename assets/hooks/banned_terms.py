@@ -11,7 +11,7 @@ CLI:
   banned_terms.py check   stdin 글 → 걸리면 고칠 안내 한 줄(stdout), 없으면 아무것도 내지 않는다
   banned_terms.py hint    매 턴 안내 한 줄
 오류는 전부 통과(종료 0) — 판정 실패로 세션을 막지 않는다.
-근거: docs/exec-plans/active/2026-11-26-banned-terms-guard-plan.md
+근거: docs/exec-plans/completed/2026-11-26-banned-terms-guard-plan.md
 """
 
 from __future__ import annotations

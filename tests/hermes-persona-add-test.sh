@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 사용자 성향 — 손으로 넣기(add). 넣은 성향은 승인 뒤에만 주입되고, 형식이 틀리면 넣지 않는다.
-# 근거: docs/exec-plans/active/2026-11-26-banned-terms-guard-plan.md G6
+# 근거: docs/exec-plans/completed/2026-11-26-banned-terms-guard-plan.md G6
 #
 # 실행: bash tests/hermes-persona-add-test.sh
 set -uo pipefail
