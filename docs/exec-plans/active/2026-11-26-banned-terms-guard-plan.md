@@ -23,7 +23,7 @@
 - [x] G5 매 턴 한 줄에 금지 용어 안내가 붙는다(설정 파일에서 만든다) — 검증: 디스패처 경유 출력.
 - [ ] G6 전역 성향: `hermes-persona.py add` 로 "표준 용어 — 「판」 금지" 를 `~/.hermes/global.db` 에 넣는다. 사용자 승인 뒤 주입된다
   — 검증: `hermes-persona.py review` · `render` 출력.
-- [ ] G7 설치 전파: korean 프리셋 설치 시험이 새 파일 · PreToolUse 등록을 확인한다. jj-agent-room 한 곳에 설치해 확인한다.
+- [x] G7 설치 전파: korean 프리셋 설치 시험이 새 파일 · PreToolUse 등록을 확인한다. jj-agent-room 한 곳에 설치해 확인한다.
   update-all 은 영향 프로젝트 수를 보인 뒤 사용자 승인으로만.
 
 ## 2-bis. 착수 전 확인한 사실 (2026-11-26)
@@ -76,6 +76,11 @@
 - 2026-11-26 실측: `tests/banned-terms-test.sh` 48/48 · `korean-preset-test.sh` 24/24 · `korean-reply-guard-test.sh` 26/26 · `hermes-persona-*-test.sh` 7개 모두 0 종료.
 - 2026-11-26: `~/.hermes/global.db` 에 `directives/standard-tech-terms` 관찰 5줄(사용자 인용 · 11-05 · 11-17 · 11-19 · 11-20 · 11-26)을 넣었다.
   점수 6.11 · 5세션으로 **자동 활성**(t0 + 1.5 이상)이 되어 바로 주입된다. 자동 활성은 14일 감쇠로 꺼질 수 있어 `approve` 는 사용자 몫으로 남긴다.
+- 2026-11-26 update-all(사용자 승인): 성공 5 · 실패 0. korean 을 켠 4곳(jj-agent-room · drh-cloth-shop · apt-curtain ·
+  mry-album-automation)에서 깔린 훅을 직접 돌렸다 — 「데몬 판 40」 커밋 deny 4/4 · Stop 막음 4/4 · `[용어]` 줄 4/4 · settings 등록 4/4.
+  공장은 korean 이 없어 훅 없음, `add` 명령만 받았다(5/5).
+- 같은 턴 두 번 막지 않기 때문에, 같은 예문으로 다시 재면 Stop 이 통과한다(jj-agent-room 에서 0 → 새 예문으로 1). 시험할 때 예문을 바꿔야 한다.
+- korean-guard 오탐: 프로젝트 이름(영문)이 많은 짧은 진행 보고가 「영어 위주」 로 두 번 막혔다. 이름을 인라인 코드로 감싸면 통과한다. 이번 범위 밖 — 후속 후보.
 - 상대 경로(`docs/옛판.md`)가 처음에는 걸렸다 — 경로 패턴을 「슬래시가 든 토큰」 으로 넓혀 고쳤다.
 
 ## 8. 회고 (완료 시 작성)
