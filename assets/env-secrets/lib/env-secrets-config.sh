@@ -10,7 +10,15 @@ ENV_SECRETS_KEY_NAME="DOTENV_PRIVATE_KEY_SECRETS"
 ENV_SECRETS_CMD="bash scripts/env-secrets/secrets.sh"
 # The Bitwarden item whose password field holds the private key — one per
 # project, named after the project folder, so several projects share a vault.
-ENV_SECRETS_VAULT_ITEM="${ENV_SECRETS_VAULT_ITEM:-$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)") dotenvx}"
+# The folder is the main checkout's (the parent of the shared .git), not this worktree's: inside a desktop-app
+# worktree (.claude/worktrees/<name>) the top level is <name>, and the item was "not found" (2026-11-27 jj-agent-room).
+env_secrets_project_dir() {
+  local common
+  common="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || common=""
+  if [[ "${common##*/}" == ".git" ]]; then dirname "$common"; return; fi
+  git rev-parse --show-toplevel 2>/dev/null || pwd
+}
+ENV_SECRETS_VAULT_ITEM="${ENV_SECRETS_VAULT_ITEM:-$(basename "$(env_secrets_project_dir)") dotenvx}"
 # Installed on first use when missing. Pinned like dotenvx: a release at least two
 # weeks old (2026.10.0 was one day old on 2026-10-16).
 ENV_SECRETS_BW_PACKAGE="@bitwarden/cli@2026.9.1"

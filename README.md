@@ -347,7 +347,7 @@ Claude 전용 `CLAUDE.md`, `.claude/settings.json` / `.claude/settings.local.jso
 <!--===DS:COUNTS:BEGIN===-->
 - 세션 중 실행 훅 **21종** + 훅이 공유하는 판정 모듈 **24개**
 - git pre-commit 게이트 **23종** — 차단 12 / 경고 11
-- harness 프리셋이 까는 스킬 **15종** · 에이전트 **12종** · 공장 테스트 **169개**
+- harness 프리셋이 까는 스킬 **15종** · 에이전트 **12종** · 공장 테스트 **170개** (그중 1개는 run-all.sh 미등재)
 <!--===DS:COUNTS:END===-->
 
 > 위 수치는 `assets/hooks/doc_counts.py` 가 소스에서 산출합니다. 손으로 고치지 마십시오 —
