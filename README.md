@@ -347,7 +347,7 @@ Claude 전용 `CLAUDE.md`, `.claude/settings.json` / `.claude/settings.local.jso
 <!--===DS:COUNTS:BEGIN===-->
 - 세션 중 실행 훅 **21종** + 훅이 공유하는 판정 모듈 **24개**
 - git pre-commit 게이트 **23종** — 차단 12 / 경고 11
-- harness 프리셋이 까는 스킬 **15종** · 에이전트 **12종** · 공장 테스트 **170개** (그중 1개는 run-all.sh 미등재)
+- harness 프리셋이 까는 스킬 **15종** · 에이전트 **12종** · 공장 테스트 **171개** (그중 1개는 run-all.sh 미등재)
 <!--===DS:COUNTS:END===-->
 
 > 위 수치는 `assets/hooks/doc_counts.py` 가 소스에서 산출합니다. 손으로 고치지 마십시오 —
@@ -774,7 +774,7 @@ SKIP_TESTS=windows-smoke.sh,hermes-loop-test.sh bash tests/run-all.sh
 
 | 축 | 테스트 |
 |----|--------|
-| 설치·무결성 | `preset-integrity-test.sh` (프리셋 → assets 참조), `update-all-roundtrip-test.sh`, `uninstall-roundtrip-test.sh`, `hook-prune-test.sh`, `memory-symlink-roundtrip-test.sh`, `claude-md-skill-index-test.sh`, `manifest-batch-test.sh`(설치 목록 모아 쓰기) |
+| 설치·무결성 | `preset-integrity-test.sh` (프리셋 → assets 참조), `update-all-roundtrip-test.sh`, `uninstall-roundtrip-test.sh`, `hook-prune-test.sh`, `memory-symlink-roundtrip-test.sh`, `claude-md-skill-index-test.sh`, `manifest-batch-test.sh`(설치 목록 모아 쓰기), `install-quote-path-test.sh`(작은따옴표 든 공장·프로젝트 경로) |
 | 게이트 (R 룰) | `iface-gate-test.sh`, `plan-declare-gate-test.sh`, `complexity-gate-test.sh`, `cx-baseline-distribution-test.sh`, `dep-contract-test.sh`, `pipe-gate-test.sh`, `struct-barrel-test.sh`, `coverage-probe-test.sh`, `plan-state-test.sh`, `r5-detection-test.sh` |
 | 변이 점검 (R-mut) | `mutation-probe-test.sh`, `mutation-trigger-test.sh` |
 | 게이트 텔레메트리 | `gate-event-test.sh`, `gate-report-test.sh`, `gate-instrumentation-test.sh`, `gate-precommit-instrumentation-test.sh` |

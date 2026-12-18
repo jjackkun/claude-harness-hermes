@@ -319,6 +319,7 @@ REGISTERED_TESTS=(
   uninstall-roundtrip-test.sh
   copy-install-test.sh
   install-receipt-test.sh
+  install-quote-path-test.sh
   install-coexist-test.sh
   manifest-batch-test.sh
   install-closure-test.sh

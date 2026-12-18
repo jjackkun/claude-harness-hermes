@@ -100,13 +100,14 @@ merge_permissions_file() {
     [[ -n "$line" ]] && HARNESS_PERMISSIONS_ALLOW+=("$line")
   done < <(python3 -c "
 import json, sys
+json_file = sys.argv[1]   # 경로는 인자로 받는다 — 문자열에 넣으면 ' 든 경로에서 깨진다
 try:
-    d = json.load(open('$json_file'))
+    d = json.load(open(json_file))
     for item in d.get('permissions', {}).get('allow', []):
         print(item)
 except Exception as e:
-    sys.stderr.write(f'[merge_permissions_file] $json_file 읽기 실패: {e}\n')
-")
+    sys.stderr.write(f'[merge_permissions_file] {json_file} 읽기 실패: {e}\n')
+" "$json_file")
 }
 
 # ---------- Dedupe + conflict resolution ----------
