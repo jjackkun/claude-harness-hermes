@@ -499,6 +499,7 @@ R-iface  1   0   0   1   0   0    100.0%
 | 민감정보 마스킹 | `hermes_redact.py` — 저장·요약·LLM 전송 경계(검색·evolve·summon·cron·loop·mesh 포함)에서 비밀을 `[REDACTED:TYPE]`로 비가역 치환 (원본 미보관) |
 | 스킬 | `hermes-status`, `hermes-crystallize`, `hermes-recall`, `hermes-dream`, `hermes-loop`, `hermes-agent`, `hermes-dashboard`, `hermes-roster`, `hermes-room` |
 | 에이전트 명부 | `hermes-agent` — 분야·직급·조직으로 에이전트를 입사·소환·인계·은퇴시킨다. 에이전트는 다른 방에서 한 일을 `hermes-agent.py recall <에이전트> <낱말>` 로 스스로 찾는다(모델 호출 없음) |
+| 목표 루프 | `hermes-loop` — 목표·완료 조건을 주면 끝날 때까지 반복한다. **완료 판정의 심판은 사람이 정한 검증 명령(`init --verify`, 폼 ③)뿐**: 모델의 "goal-met" 이나 모델이 제안한 VERIFY 만으로는 `done` 이 되지 않고, 검증 명령이 없으면 `blocked` 로 멈춰 사람이 확인한다. 헤드리스는 실행 시작 때 검증 명령을 고정한다. 상세 `docs/hermes-loop-guide.md` |
 | CLAUDE.md 섹션 | 헤르메스 동작 안내 자동 삽입 |
 
 **동작 흐름:**
