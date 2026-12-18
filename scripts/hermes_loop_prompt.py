@@ -64,6 +64,9 @@ DECISION: <묻지 않고 정한 것> — <이유> — <틀렸을 때 손해>
   되돌릴 수 없는 일·보안·루프 브랜치 밖 부작용·어느 쪽이든 추측인 경우는
   정하지 말고 VERDICT: blocked 로 멈춘다.
 - goal-met 이라도 VERIFY 명령이 실패하면 드라이버가 continue 로 강등한다.
+  goal-met 판정의 심판은 사람이 정한 GOAL.md 검증 명령이다. VERIFY 는 추가 관문일 뿐
+  심판을 대신하지 못하고, 사람 명령이 없으면 goal-met 은 blocked 로 멈춘다.
+  GOAL.md 의 '- verify:' 줄은 고치지 않는다.
 """
 
 

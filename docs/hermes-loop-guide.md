@@ -121,6 +121,7 @@ git -C /path/to/project branch -D loop/<loop-id>
 | 무진전 한도 (`no_progress_limit`) | 3회 연속 진전 없음 → no-progress 로 중단, 사람에게 이관 |
 | blocked 판정 | 에이전트가 사람 개입 필요 선언 → 즉시 중단 |
 | 교차검증 | goal-met 이라도 VERIFY 명령 실패 시 continue 로 강등 |
+| 바깥 심판 | goal-met 판정의 심판은 사람이 정한 GOAL.md 검증 명령(`init --verify`)뿐 — 에이전트 제안 VERIFY 는 추가 관문일 뿐 심판을 대신하지 못한다. 사람 명령이 없으면 done 대신 blocked. 헤드리스는 드라이버 시작 때 명령을 고정해 반복 중 GOAL.md 변조를 막는다(resume 때는 다시 읽음). 대화형 `step` 도 `--signal` 자기 보고 대신 CLI 가 직접 실행 |
 | 루프 브랜치 격리 (G14) | 커밋은 `loop/<loop-id>` 브랜치에만 — main 무결, 머지는 사용자 수동 |
 | 파괴적 작업 차단 | 프롬프트 금지 명문화 + harness `bash-guard` 훅 + VERIFY 명령 파괴 패턴 정규식 차단. `--dangerously-skip-permissions` 미사용 |
 | 마스킹 | 진행로그·DB 저장 경계에서 `hermes_redact` 적용 |

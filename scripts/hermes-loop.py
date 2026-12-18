@@ -36,10 +36,44 @@ def _db_path(project_dir):
 
 
 def _decide(verdict, signal):
-    """LLM 판정 × 객관신호 교차검증 — goal-met + fail 은 continue 강등 (G3)."""
+    """LLM 판정 × 객관신호 교차검증 (G3).
+
+    goal-met + fail 은 continue 로 강등한다. goal-met + none(실행한 검증 명령이
+    없음)은 blocked — 같은 세션의 자기 채점만으로는 끝내지 않는다(바깥 심판).
+    """
     if verdict == "goal-met" and signal == "fail":
         return "continue"
+    if verdict == "goal-met" and signal == "none":
+        print("[hermes-loop] goal-met 이지만 실행할 검증 명령이 없습니다 — "
+              "자기 채점만으로 끝내지 않고 사람 확인으로 멈춥니다 "
+              "(init --verify 로 검증 명령을 정하십시오)", file=sys.stderr)
+        return "blocked"
     return verdict
+
+
+def _checked_verify(cmd, cwd):
+    """run_verify + 파괴 패턴으로 막힌 경우 이유를 stderr 로 남긴다."""
+    if core._DENY_VERIFY_RE.search(cmd):
+        print(f"[hermes-loop] 검증 명령이 파괴 패턴에 걸려 실행하지 않고 fail 처리: "
+              f"{cmd}", file=sys.stderr)
+    return core.run_verify(cmd, cwd)
+
+
+def _goal_met_signal(human_verify, proposed, cwd):
+    """goal-met 판정용 객관신호 — 바깥 심판은 사람이 init 때 정한 명령뿐이다.
+
+    에이전트가 제안한 명령은 추가 관문일 뿐 심판을 대신하지 못한다
+    (`VERIFY: true` 한 줄로 done 이 되는 구멍을 막는다). 사람 명령이 없으면
+    제안 명령이 실패했을 때만 fail, 그 밖에는 none → _decide 가 blocked.
+    """
+    if not human_verify:
+        if proposed and _checked_verify(proposed, cwd) == "fail":
+            return "fail"
+        return "none"
+    signal = _checked_verify(human_verify, cwd)
+    if signal == "pass" and proposed:
+        signal = _checked_verify(proposed, cwd)
+    return signal
 
 
 def _finish(db, project_dir, loop_id, status, reason):
@@ -71,6 +105,13 @@ def _require_running(db, loop_id):
 
 def cmd_init(args):
     db = _db_path(args.project_dir)
+    if not args.verify:
+        print("[hermes-loop] 경고: 검증 명령(--verify)이 없습니다 — goal-met 이 "
+              "나와도 바깥 심판이 없어 루프는 done 이 아니라 blocked 로 멈춥니다",
+              file=sys.stderr)
+    elif core._DENY_VERIFY_RE.search(args.verify):
+        print("[hermes-loop] 경고: 검증 명령이 파괴 패턴에 걸립니다 — 실행되지 않고 "
+              "항상 fail 이 되어 루프가 끝나지 않습니다", file=sys.stderr)
     loop_id, path = core.create_loop(
         db, args.project_dir, args.goal, title=args.title,
         conditions=args.condition, verify_cmd=args.verify,
@@ -95,6 +136,10 @@ def _drive(args):
         _finish(db, args.project_dir, args.loop_id, "failed", "error")  # DECISION:stop:error 출력 포함
         return
     branch_label = branch or "(git 저장소 아님 — 커밋 없이 파일 수정만)"
+    # 사람이 정한 검증 명령은 드라이버 시작 때 한 번 읽어 고정한다 — 에이전트가
+    # 반복 중에 GOAL.md 의 verify 줄을 고쳐도 이번 실행의 심판은 바뀌지 않는다
+    human_verify = core.read_goal_md(
+        core.get_loop(db, args.loop_id)["goal_md_path"])["verify_cmd"]
     while True:
         loop = core.get_loop(db, args.loop_id)
         cap = core.check_caps(loop)           # 1. 안전캡 선행 체크 (G5·G6)
@@ -134,12 +179,13 @@ def _drive(args):
             core.append_progress_log(loop["goal_md_path"], iteration,
                                      fail_reason, "none", "continue")
             continue
-        verify_cmd = (report["verify"]
-                      if report["verify"].lower() != "none" else None)
-        if report["verdict"] == "goal-met" and not verify_cmd:
-            verify_cmd = goal["verify_cmd"]   # GOAL.md 최종 게이트 (§5.1)
-        signal = (core.run_verify(verify_cmd, args.project_dir)  # 4~5. 교차검증
-                  if verify_cmd else "none")
+        proposed = (report["verify"]
+                    if report["verify"].lower() != "none" else None)
+        if report["verdict"] == "goal-met":    # 4~5. 교차검증 (§5.1 최종 게이트)
+            signal = _goal_met_signal(human_verify, proposed, args.project_dir)
+        else:
+            signal = (_checked_verify(proposed, args.project_dir)
+                      if proposed else "none")
         verdict = _decide(report["verdict"], signal)
         after = core.read_goal_md(loop["goal_md_path"])
         progressed = (                         # 6. 진전 판정
@@ -169,15 +215,24 @@ def cmd_step(args):
         _finish(db, args.project_dir, args.loop_id, "stopped", cap)
         return
     iteration = loop["iterations_used"] + 1
-    verdict = _decide(args.verdict, args.signal)
+    signal = args.signal
+    if args.verdict == "goal-met":
+        # 완료 주장은 자기 보고(--signal)를 믿지 않고 CLI 가 직접 잰다
+        goal = core.read_goal_md(loop["goal_md_path"])
+        signal = _goal_met_signal(goal["verify_cmd"], None, args.project_dir)
+        if args.signal != "none" and args.signal != signal:
+            print(f"[hermes-loop] --signal {args.signal} 은 완료 판정에 쓰지 않습니다 — "
+                  f"GOAL.md 검증 명령을 직접 실행한 결과: {signal}",
+                  file=sys.stderr)
+    verdict = _decide(args.verdict, signal)
     # 대화형은 드라이버 스냅숏이 없으므로 객관신호 통과를 진전으로 간주
     progressed = bool(args.progressed) if args.progressed is not None \
-        else args.signal == "pass"
+        else signal == "pass"
     core.record_iteration(db, args.loop_id, iteration,
-                          args.action, verdict, args.signal, progressed)
+                          args.action, verdict, signal, progressed)
     decisions.record(db, args.loop_id, iteration, args.decision)
     core.append_progress_log(loop["goal_md_path"], iteration,
-                             args.action, args.signal, verdict)
+                             args.action, signal, verdict)
     if verdict == "goal-met":
         _finish(db, args.project_dir, args.loop_id, "done", "goal-met")
     elif verdict == "blocked":

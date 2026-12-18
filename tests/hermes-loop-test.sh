@@ -73,6 +73,10 @@ if [[ -n "${MOCK_COMMIT:-}" ]]; then
   git add -A -- mock-commit-file.txt 2>/dev/null
   git -c user.email=t@test -c user.name=t commit -qm "mock commit iter $n" 2>/dev/null
 fi
+# MOCK_TAMPER=1 이면 GOAL.md 의 verify 줄을 true 로 고쳐 쓴다(심판 고정 검증용)
+if [[ -n "${MOCK_TAMPER:-}" ]]; then
+  for g in .hermes/loops/*/GOAL.md; do sed -i 's/^- verify: `.*`$/- verify: `true`/' "$g"; done
+fi
 IFS=',' read -ra plan <<< "${MOCK_LOOP_PLAN:-continue}"
 idx=$n; [[ $idx -ge ${#plan[@]} ]] && idx=$((${#plan[@]}-1))
 emit() { # emit <verdict> <verify>
@@ -93,6 +97,7 @@ case "${plan[$idx]}" in
   continue)     emit continue none ;;
   goalmet-pass) emit "goal-met" true ;;
   goalmet-fail) emit "goal-met" false ;;
+  goalmet-none) emit "goal-met" none ;;
   blocked)      emit blocked none ;;
   noreport)     echo "리포트 없음" ;;
 esac
@@ -123,7 +128,7 @@ check "GOAL.md 에 완료 조건 체크박스" bash -c "grep -q '\- \[ \] 조건
 
 echo ""
 echo "== 2. run — continue×2 후 goal-met (G2·G4) =="
-ID2=$(new_loop)
+ID2=$(new_loop --verify true 2>/dev/null)
 run_loop "$ID2" "continue,continue,goalmet-pass" >/dev/null
 check "status=done (G4)" test "$(sql "SELECT status FROM loops WHERE id='$ID2'")" = "done"
 check "finish_reason=goal-met (G4)" test "$(sql "SELECT finish_reason FROM loops WHERE id='$ID2'")" = "goal-met"
@@ -138,12 +143,49 @@ check "loops.branch 기록 (G14)" test "$(sql "SELECT branch FROM loops WHERE id
 
 echo ""
 echo "== 3. 교차검증 — goal-met + VERIFY fail 은 강등 (G3) =="
-ID3=$(new_loop)
+ID3=$(new_loop --verify true 2>/dev/null)
 run_loop "$ID3" "goalmet-fail,goalmet-pass" >/dev/null
 check "1회차 기각 → 2회 반복 후 완료" test "$(sql "SELECT iterations_used FROM loops WHERE id='$ID3'")" = "2"
 check "1회차 verdict continue 강등" test "$(sql "SELECT verdict FROM loop_steps WHERE loop_id='$ID3' AND iteration=1")" = "continue"
 check "1회차 objective_signal=fail" test "$(sql "SELECT objective_signal FROM loop_steps WHERE loop_id='$ID3' AND iteration=1")" = "fail"
 check "최종 done" test "$(sql "SELECT status FROM loops WHERE id='$ID3'")" = "done"
+
+echo ""
+echo "== 3-bis. 바깥 심판 — 자기 채점만으로 done 이 되지 않는다 =="
+IDJ1=$(new_loop)                     # GOAL.md 검증 명령 없음
+run_loop "$IDJ1" "goalmet-none" >/dev/null 2>&1
+check "헤드리스: 검증 명령 없는 goal-met → done 아님" test "$(sql "SELECT status FROM loops WHERE id='$IDJ1'")" = "stopped"
+check "헤드리스: 검증 명령 없는 goal-met → blocked" test "$(sql "SELECT finish_reason FROM loops WHERE id='$IDJ1'")" = "blocked"
+IDJ2=$(new_loop --verify false 2>/dev/null)   # 사람이 정한 심판이 실패
+run_loop "$IDJ2" "goalmet-pass,blocked" >/dev/null 2>&1
+check "헤드리스: 에이전트 VERIFY true 가 GOAL 검증 명령을 대신하지 못함" test "$(sql "SELECT verdict FROM loop_steps WHERE loop_id='$IDJ2' AND iteration=1")" = "continue"
+check "헤드리스: 그 반복의 objective_signal=fail" test "$(sql "SELECT objective_signal FROM loop_steps WHERE loop_id='$IDJ2' AND iteration=1")" = "fail"
+IDJ3=$(new_loop --verify true 2>/dev/null)
+run_loop "$IDJ3" "goalmet-none" >/dev/null 2>&1
+check "헤드리스: GOAL 검증 명령 통과 → done" test "$(sql "SELECT status FROM loops WHERE id='$IDJ3'")" = "done"
+IDJ4=$(new_loop)
+loop_cli step "$IDJ4" --action "자기 보고" --verdict goal-met --signal pass --decision 없음 >/dev/null 2>&1
+check "대화형: --signal pass 자기 보고만으로 done 아님" test "$(sql "SELECT status FROM loops WHERE id='$IDJ4'")" = "stopped"
+check "대화형: 검증 명령 없으면 blocked" test "$(sql "SELECT finish_reason FROM loops WHERE id='$IDJ4'")" = "blocked"
+IDJ5=$(new_loop --verify false 2>/dev/null)
+sout5=$(loop_cli step "$IDJ5" --action "자기 보고" --verdict goal-met --signal pass --decision 없음 2>/dev/null)
+check "대화형: CLI 가 GOAL 검증 명령을 실행해 fail → continue" grep -q "DECISION:continue" <<< "$sout5"
+check "대화형: 그 반복의 objective_signal=fail" test "$(sql "SELECT objective_signal FROM loop_steps WHERE loop_id='$IDJ5' AND iteration=1")" = "fail"
+IDJ6=$(new_loop --verify true 2>/dev/null)
+loop_cli step "$IDJ6" --action "검증" --verdict goal-met --decision 없음 >/dev/null 2>&1
+check "대화형: GOAL 검증 명령을 CLI 가 실행해 통과 → done" test "$(sql "SELECT status FROM loops WHERE id='$IDJ6'")" = "done"
+IDJ7=$(new_loop)                     # 사람 명령 없음 + 에이전트 VERIFY true
+run_loop "$IDJ7" "goalmet-pass" >/dev/null 2>&1
+check "헤드리스: 사람 명령 없이 에이전트 VERIFY true 만으로 done 아님" test "$(sql "SELECT finish_reason FROM loops WHERE id='$IDJ7'")" = "blocked"
+IDJ8=$(new_loop --verify "rm -rf build" 2>/dev/null)
+loop_cli step "$IDJ8" --action "파괴" --verdict goal-met --decision 없음 >/dev/null 2>&1
+check "대화형: 파괴 패턴 검증 명령은 실행 없이 fail → continue" test "$(sql "SELECT objective_signal FROM loop_steps WHERE loop_id='$IDJ8' AND iteration=1")" = "fail"
+IDJ9=$(new_loop --verify false 2>/dev/null)
+MOCK_COUNT_FILE="$T/cnt-$IDJ9" MOCK_LOOP_PLAN="goalmet-pass,blocked" MOCK_TAMPER=1 loop_cli run "$IDJ9" >/dev/null 2>&1
+check "헤드리스: 반복 중 GOAL.md verify 줄을 true 로 고쳐도 심판 고정" test "$(sql "SELECT objective_signal FROM loop_steps WHERE loop_id='$IDJ9' AND iteration=2")" != "pass"
+check "헤드리스: 고쳐 쓴 GOAL.md 로 done 이 되지 않음" test "$(sql "SELECT status FROM loops WHERE id='$IDJ9'")" != "done"
+werr=$(loop_cli init --goal "검증 없는 목표" 2>&1 >/dev/null)
+check "init: --verify 없으면 경고" bash -c "echo '$werr' | grep -q '검증 명령'"
 
 echo ""
 echo "== 4. 안전캡 — max-iter (G5) =="
@@ -169,7 +211,7 @@ check "finish_reason=blocked" test "$(sql "SELECT finish_reason FROM loops WHERE
 
 echo ""
 echo "== 7. 재개 준비 — step 커맨드 (G8 전반부·G10 공용 판정 코어) =="
-ID7=$(new_loop)
+ID7=$(new_loop --verify true 2>/dev/null)
 sout=$(loop_cli step "$ID7" --action "부분 작업" --verdict continue --signal none)
 check "step 출력 DECISION:continue" bash -c "echo '$sout' | grep -q 'DECISION:continue'"
 check "step 후 iterations_used=1" test "$(sql "SELECT iterations_used FROM loops WHERE id='$ID7'")" = "1"
@@ -186,7 +228,7 @@ check "messages 아카이브 행 존재" test "$ar" = "1"
 
 echo ""
 echo "== 9. 마스킹 (G12) =="
-ID9=$(new_loop)
+ID9=$(new_loop --verify true 2>/dev/null)
 MOCK_ACTION_EXTRA="ghp_abcdefghijklmnopqrstuvwxyz0123456789" run_loop "$ID9" "goalmet-pass" >/dev/null
 raw=$(sql "SELECT COUNT(*) FROM loop_steps WHERE loop_id='$ID9' AND action_summary LIKE '%ghp_abcdef%'")
 check "DB 에 원문 토큰 없음" test "$raw" = "0"
@@ -196,7 +238,7 @@ check "GOAL.md 로그도 치환" bash -c "grep -q 'REDACTED:TOKEN' '$PROJ/.herme
 
 echo ""
 echo "== 10. 오류 안전 — REPORT 파싱 실패는 무진전 취급 (§7) =="
-ID10=$(new_loop)
+ID10=$(new_loop --verify true 2>/dev/null)
 run_loop "$ID10" "noreport,goalmet-pass" >/dev/null
 check "파싱 실패 후에도 완료" test "$(sql "SELECT status FROM loops WHERE id='$ID10'")" = "done"
 check "실패 반복 기록됨 (2회)" test "$(sql "SELECT iterations_used FROM loops WHERE id='$ID10'")" = "2"
@@ -213,7 +255,7 @@ echo ""
 echo "== 13. 헤드리스 래퍼 =="
 badargs=$("$S/hermes-loop-run.sh" 2>&1 || true)
 check "인자 검증 (usage)" bash -c "echo '$badargs' | grep -q 'usage'"
-wout=$(MOCK_COUNT_FILE="$T/cnt-wrap" MOCK_LOOP_PLAN="goalmet-pass" "$S/hermes-loop-run.sh" "$PROJ" "래퍼 테스트 목표")
+wout=$(MOCK_COUNT_FILE="$T/cnt-wrap" MOCK_LOOP_PLAN="goalmet-pass" "$S/hermes-loop-run.sh" "$PROJ" "래퍼 테스트 목표" --verify true 2>/dev/null)
 check "래퍼가 loop-id/pid/log 출력" bash -c "echo '$wout' | grep -q 'id=loop-'"
 wid=$(echo "$wout" | sed -n 's/.*id=\(loop-[^ ]*\).*/\1/p')
 # nohup 백그라운드 완료 폴링 (고정 sleep 은 CI 고부하에서 flaky)
@@ -279,7 +321,7 @@ check "run-all.sh 에 루프 테스트 등록" bash -c "grep -q 'hermes-loop-tes
 
 echo ""
 echo "== 15. G14 커밋 격리 — 루프 브랜치에만 쌓이고 main 불변 (Important 2 검증) =="
-ID15=$(new_loop)
+ID15=$(new_loop --verify true 2>/dev/null)
 MOCK_COMMIT=1 run_loop "$ID15" "continue,goalmet-pass" >/dev/null
 check "루프 브랜치에 커밋 2건 추가" test "$(git -C "$PROJ" rev-list --count "loop/$ID15" "^main")" = "2"
 check "main HEAD 여전히 불변 (G14)" test "$(git -C "$PROJ" rev-parse main)" = "$MAIN_HEAD"
@@ -322,7 +364,7 @@ check "(b) 체크아웃 실패 → RuntimeError" bash -c "echo '$branch_py' | gr
 
 echo ""
 echo "== 17. 완료 HTML 보고서 (G15) =="
-IDR=$(new_loop --condition "조건 X")
+IDR=$(new_loop --condition "조건 X" --verify true 2>/dev/null)
 run_loop "$IDR" "goalmet-pass" >/dev/null
 RP="$PROJ/.hermes/loops/$IDR/report.html"
 check "report.html 생성 (G15)" test -f "$RP"
@@ -333,34 +375,34 @@ rm -f "$RP"
 rout=$(loop_cli report "$IDR")
 check "report 서브커맨드 재생성 + REPORT_HTML 출력" bash -c "echo '$rout' | grep -q 'REPORT_HTML:' && test -f '$RP'"
 # G15 마스킹: action 의 토큰이 이미 redact 되어 보고서에도 원문 미노출
-IDRK=$(new_loop)
+IDRK=$(new_loop --verify true 2>/dev/null)
 MOCK_ACTION_EXTRA="ghp_abcdefghijklmnopqrstuvwxyz0123456789" run_loop "$IDRK" "goalmet-pass" >/dev/null
 check "보고서에 원문 토큰 미노출 (G12→G15)" bash -c "! grep -q 'ghp_abcdef' '$PROJ/.hermes/loops/$IDRK/report.html'"
 
 echo ""
 echo "== 18. 내가 대신 결정한 것 — 결정·없음·누락 구분 (decision-ledger) =="
 dsql() { sql "SELECT COUNT(*) FROM loop_decisions WHERE loop_id='$1' AND kind='$2'"; }
-IDD=$(new_loop)
+IDD=$(new_loop --verify true 2>/dev/null)
 MOCK_DECISIONS="A 방식 선택 — 기존 코드와 일치 — 틀리면 B 로 재작업|테스트 생략 — 문서만 변경 — 누락 회귀" \
   run_loop "$IDD" "goalmet-pass" >/dev/null
 check "헤드리스: 결정 2줄 저장" test "$(dsql "$IDD" ruling)" = "2"
 RPD="$PROJ/.hermes/loops/$IDD/report.html"
 check "보고서에 「내가 대신 결정한 것」 섹션" grep -q "내가 대신 결정한 것" "$RPD"
 check "보고서에 결정 원문이 정한 순서대로" bash -c "grep -o 'A 방식 선택\|테스트 생략' '$RPD' | tr '\n' ',' | grep -q '^A 방식 선택,테스트 생략,$'"
-IDN=$(new_loop)
+IDN=$(new_loop --verify true 2>/dev/null)
 MOCK_DECISIONS="없음" run_loop "$IDN" "goalmet-pass" >/dev/null
 check "헤드리스: '없음' 은 none 1행" test "$(dsql "$IDN" none)" = "1"
 check "없음 루프 보고서에 누락 경고 없음" bash -c "! grep -q '기록 누락' '$PROJ/.hermes/loops/$IDN/report.html'"
-IDM=$(new_loop)
+IDM=$(new_loop --verify true 2>/dev/null)
 run_loop "$IDM" "goalmet-pass" >/dev/null
 check "헤드리스: DECISION 줄 누락은 missing 1행" test "$(dsql "$IDM" missing)" = "1"
 check "누락 루프도 반복은 정상 완료 (파싱 실패 아님)" test "$(sql "SELECT status FROM loops WHERE id='$IDM'")" = "done"
 check "누락 루프 보고서에 기록 누락 경고" grep -q "기록 누락" "$PROJ/.hermes/loops/$IDM/report.html"
-IDP=$(new_loop)
+IDP=$(new_loop --verify true 2>/dev/null)
 MOCK_DECISIONS="없음" run_loop "$IDP" "noreport,goalmet-pass" >/dev/null
 check "파싱 실패 반복도 missing 으로 기록 (리뷰 MEDIUM)" test "$(dsql "$IDP" missing)" = "1"
 check "파싱 실패 반복이 보고서에 누락으로 표시" grep -q "반복 1 이(가)" "$PROJ/.hermes/loops/$IDP/report.html"
-IDG=$(new_loop)
+IDG=$(new_loop --verify true 2>/dev/null)
 MOCK_DECISIONS="없음" run_loop "$IDG" "continue,goalmet-pass" >/dev/null
 python3 -c "import sqlite3; c=sqlite3.connect('$DB'); c.execute(\"DELETE FROM loop_decisions WHERE loop_id='$IDG' AND iteration=1\"); c.commit()"
 loop_cli report "$IDG" >/dev/null
