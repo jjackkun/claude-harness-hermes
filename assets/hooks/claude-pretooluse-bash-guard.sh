@@ -40,6 +40,10 @@ INPUT=$(cat 2>/dev/null || true)
 PARSED=$(printf '%s' "$INPUT" | python3 -c "
 import sys, json, shlex, re
 FG_TIMEOUT_MS = 300000
+SLEEP_WAIT_S = 30   # R-sleep: 앞에서 이만큼 넘게 고정으로 자면 배경 일이 일찍 끝나도 알림을 못 받는다(2026-12-18 사용 프로젝트)
+SLEEP_AT = re.compile(r'(?:^|[;&|(]|\n)\s*sleep\s+(\d+)(?:\s|;|&|\)|$)')
+def fixed_sleep(cmd):
+    return any(int(m.group(1)) >= SLEEP_WAIT_S for m in SLEEP_AT.finditer(drop_heredoc_bodies(cmd)))
 # 뒤의 단어를 명령 위치로 두는 것 — 감싸는 명령 + 셸 예약어(if·then·do … ! {).
 WRAPPERS = {'env', 'time', 'nohup', 'exec', 'command', 'builtin',
             'if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', '{'}
@@ -109,10 +113,14 @@ try:
     sudo = sudo_waits(cmd)
 except Exception:
     sudo = False
-print(f'{int(sudo)} {int(fg)}', flush=True)
+try:
+    nap = ti.get('run_in_background') is not True and fixed_sleep(cmd)
+except Exception:
+    nap = False
+print(f'{int(sudo)} {int(fg)} {int(nap)}', flush=True)
 sys.stdout.buffer.write(cmd.encode('utf-8', 'replace') + b'\n')
 " 2>/dev/null || true)
-read -r SUDO_TRIP FG_TRIP <<< "${PARSED%%$'\n'*}"
+read -r SUDO_TRIP FG_TRIP NAP_TRIP <<< "${PARSED%%$'\n'*}"
 CMD=""
 [[ "$PARSED" == *$'\n'* ]] && CMD="${PARSED#*$'\n'}"
 
@@ -254,14 +262,32 @@ out = {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "additionalContext": (
-      "[R-fg] 5분 이상 걸릴 수 있는 명령을 앞에서 돌렸습니다. 끝날 때까지 진행·멈춤·입력 대기를 "
-      "사용자에게 알릴 수 없습니다. 다음부터는 출력을 파일로 받아 run_in_background 로 돌리고, "
-      "Monitor 로 진행·실패·입력 대기(Password·[y/N]) 줄을 걸러 지켜보며 중간 보고하십시오. "
-      "결과는 같은 턴에서 읽습니다. 자세히: run-to-the-end 스킬 · docs/design-docs/core-beliefs.md#r-fg"
+      "[R-fg] timeout 을 5분 이상 주고 앞에서 돌렸습니다. timeout 은 안전 상한이지 예상 시간이 아닙니다 — "
+      "이 명령이 실제로 얼마나 걸리는지 재 본 적이 없으면 `date +%s` 로 한 번 재십시오. "
+      "1~2분 안쪽이면 timeout 을 줄여(기본 120000) 앞에서 돌리는 것이 가장 빠릅니다. "
+      "정말 긴 명령만 출력을 파일로 받아 run_in_background 로 돌리고, Monitor 로 진행·실패·입력 대기"
+      "(Password·[y/N]) 줄을 걸러 지켜보며 중간 보고하십시오. 배경을 `sleep N` 으로 기다리지 마십시오. "
+      "자세히: run-to-the-end 스킬 · docs/design-docs/core-beliefs.md#r-fg"
     )
   }
 }
 print(json.dumps(out, ensure_ascii=False))
+PY
+fi
+
+# R-sleep — 경고만. 앞에서 고정 시간 잠들면 배경 일이 일찍 끝나도 끝남 알림을 못 받는다(2026-12-18:
+# 실측 6~12초인 확인을 sleep 100~150 으로 기다려 한 작업에서 7~8번, 매번 2분씩 버렸다).
+# R-fg 와 겹치면 R-fg 문구(배경을 sleep 으로 기다리지 말라는 말이 들어 있다) 하나만 — 주입 JSON 은 호출당 하나다.
+if [[ "${NAP_TRIP:-0}" == "1" && "${FG_TRIP:-0}" != "1" ]]; then
+  gate_emit R-sleep warn pretooluse "" "앞에서 sleep ≥ 30s"
+  python3 <<'PY'
+import json
+print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": (
+  "[R-sleep] 앞에서 30초 넘게 고정으로 잠듭니다. 그동안 배경 명령의 끝남 알림을 받지 못하고, "
+  "일이 일찍 끝나도 남은 시간을 다 기다립니다. 할 일이 있으면 그 일을 하고 알림을 기다리십시오. "
+  "할 일이 없으면 Monitor 에 `until grep -q <결과 줄> <로그>; do sleep 2; done` 을 거십시오. "
+  "1분 안쪽 명령이면 애초에 앞에서 돌리십시오. 자세히: run-to-the-end 스킬 「배경으로 보낸 뒤 기다리는 법」")}},
+  ensure_ascii=False))
 PY
 fi
 

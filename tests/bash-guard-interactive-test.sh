@@ -46,6 +46,13 @@ warned() {
   run_guard "$1" "$2" "${3:-}"
   grep -q '\[R-fg\]' "$TMP/out" && echo 1 || echo 0
 }
+# napped <command> [timeout_ms] [run_in_background] — R-sleep 경고가 나오면 1, 아니면 0
+napped() {
+  run_guard "$1" "${2:-}" "${3:-}"
+  grep -q '\[R-sleep\]' "$TMP/out" && echo 1 || echo 0
+}
+# injections — 마지막 실행의 주입 JSON 개수 (호출당 하나여야 한다)
+injections() { grep -c '"hookSpecificOutput"' "$TMP/out"; }
 
 echo "== R-sudo — 반드시 막아야 하는 sudo (비밀번호 대기로 멈춘다) =="
 assert "sudo apt-get install"           1 "$(blocked 'sudo apt-get install -y redis-server')"
@@ -120,6 +127,24 @@ assert "짧은 timeout 120000"               0 "$(warned 'bash tests/x.sh' 12000
 assert "299999 (기준 바로 아래)"            0 "$(warned 'bash tests/x.sh' 299999)"
 assert "배경 실행이면 timeout 커도 조용"     0 "$(warned 'npm run init:setting' 600000 1)"
 assert "git commit 은 커밋 안내만 (중복 없음)" 0 "$(warned 'git commit -m x' 600000)"
+
+echo "== R-sleep — 앞에서 고정 시간 잠들면 경고한다 (2026-12-18: 12초 일을 sleep 100 으로 기다림) =="
+assert "sleep 100; cat out"                1 "$(napped 'sleep 100; cat out.txt')"
+assert "&& 뒤 sleep 150"                   1 "$(napped 'cd x && sleep 150')"
+assert "기준 30초"                          1 "$(napped 'sleep 30')"
+run_guard 'sleep 100'
+assert "게이트 기록에 R-sleep warn"         yes "$(grep '"R-sleep"' "$TMP/proj/.harness/gate-events.jsonl" 2>/dev/null | tail -1 | grep -q '"warn"' && echo yes || echo no)"
+
+echo "== R-sleep — 조용해야 하는 경우 =="
+assert "짧은 sleep 5"                       0 "$(napped 'sleep 5; ls')"
+assert "29초 (기준 바로 아래)"               0 "$(napped 'sleep 29')"
+assert "until … sleep 2 반복"               0 "$(napped 'until grep -q done log; do sleep 2; done')"
+assert "배경 sleep 100"                     0 "$(napped 'sleep 100' '' 1)"
+assert "따옴표 안 sleep 100"                0 "$(napped 'echo "sleep 100"')"
+assert "히어독 본문 sleep 100"              0 "$(napped $'cat <<EOF\nsleep 100\nEOF')"
+assert "sleepy 같은 다른 이름"              0 "$(napped 'sleepy 100')"
+assert "R-fg 와 겹치면 R-fg 하나만"          1 "$(warned 'sleep 100; godot x' 600000)"
+assert "겹칠 때 주입 JSON 하나"              1 "$(injections)"
 
 echo
 echo "통과 $PASS / 실패 $FAIL"

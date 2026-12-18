@@ -365,7 +365,7 @@ Claude 전용 `CLAUDE.md`, `.claude/settings.json` / `.claude/settings.local.jso
 | 시점 | 훅 | 하는 일 |
 |------|-----|---------|
 | UserPromptSubmit | `claude-userpromptsubmit-reminders.sh` | 매 턴 규율 리마인더 + active 계획서·backlog 표시 |
-| PreToolUse(Bash) | `claude-pretooluse-bash-guard.sh` | 커밋 전 리뷰 검토 리마인드 + `--no-verify` 탐지 · **R-sudo** — `-n` 없는 `sudo` **차단**(비밀번호 입력 대기로 멈추지 않게 사람에게 `! <명령>` 으로 넘김) · **R-fg** — 5분 이상 걸릴 수 있는 명령을 앞에서 돌리면 배경 실행 + Monitor 로 안내 |
+| PreToolUse(Bash) | `claude-pretooluse-bash-guard.sh` | 커밋 전 리뷰 검토 리마인드 + `--no-verify` 탐지 · **R-sudo** — `-n` 없는 `sudo` **차단**(비밀번호 입력 대기로 멈추지 않게 사람에게 `! <명령>` 으로 넘김) · **R-fg** — timeout 5분 이상을 주고 앞에서 돌리면 "재 보고 짧으면 앞에서, 길면 배경 + Monitor" 로 안내 · **R-sleep** — 앞에서 `sleep` 30초 이상으로 배경 일을 기다리면 경고 |
 | PreToolUse(Task\|Agent) | `claude-pretooluse-agent-guard.sh` | 잘못된 에이전트 dispatch 차단 |
 | PreToolUse(Bash · Task\|Agent) | `claude-pretooluse-cost-guard.sh` | **R-cost** — 모델을 여러 번 부르는 평가 실행(`scripts.run_eval`·`run_loop`·`harness-eval.py`, `--dry-run`·`--help` 제외) **ask** · 모델이 정해지지 않은 서브에이전트(내장 general-purpose 등에 `model` 인자 없음) **차단** · 세션 누적 서브에이전트 `HARNESS_AGENT_ASK_AT`(기본 8) 배수 번째마다 **ask**. 끄기 `HARNESS_COST_GUARD=off` |
 | PreToolUse(Bash) | `claude-pretooluse-data-guard.sh` | **R-del** — 데이터를 지우는 명령 **ask**: DB 접속 도구(`psql`·`mysql`·`sqlite3`·`mongosh` 등)로 보내는 `DELETE FROM`·`TRUNCATE`·`DROP …`(파이프·히어독·`-f 파일` 포함) · `redis-cli FLUSHALL·DEL` · 임시 자리(`/tmp`·작업 tmp·`.harness/out`·`node_modules`·`dist` 등) 밖의 재귀 `rm`·`find -delete`·`git clean -f`. 사유에 "몇 줄·되살릴 수 있는지 보이고 승인, 문서의 '지운다' 는 승인이 아님". 끄기 `HARNESS_DATA_GUARD=off` |
